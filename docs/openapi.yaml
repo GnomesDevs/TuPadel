@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: TuPadel API
   version: 1.1.0
-  description: Contrato de API REST para TuPadel v1.1.0, alineado con el esquema SQL y la migración V4.
+  description: Contrato de API REST para TuPadel v1.1.0, alineado con el esquema SQL, la migración V4 y las decisiones de arquitectura del equipo.
 
 servers:
   - url: http://localhost:8080
@@ -70,8 +70,8 @@ components:
 
     Instalacion:
       type: object
-      description: Esquema de entrada para crear o actualizar una instalación.
-      required: [nombre, direccion, localidad, tipo_acceso, activa]
+      description: "Esquema de entrada para crear o actualizar una instalación. Si tipo_acceso es PRIVADA, el servidor genera automáticamente codigo_acceso (Decisión 1)."
+      required: [id_instalacion, nombre, direccion, localidad, tipo_acceso, activa, creado_en, actualizado_en]
       properties:
         id_instalacion:
           type: integer
@@ -98,12 +98,6 @@ components:
           type: string
           enum: [PUBLICA, PRIVADA]
           example: "PRIVADA"
-        codigo_acceso:
-          type: string
-          maxLength: 255
-          nullable: true
-          writeOnly: true
-          example: "FINCA2026"
         duracion_sesion_minutos:
           type: integer
           nullable: true
@@ -124,7 +118,7 @@ components:
 
     InstalacionResponse:
       type: object
-      description: Respuesta de instalación para rol CLIENTE (omite codigo_acceso).
+      description: "Respuesta de instalación para el rol CLIENTE (omite codigo_acceso según Decisión 5)."
       required: [id_instalacion, nombre, direccion, localidad, tipo_acceso, activa, creado_en, actualizado_en]
       properties:
         id_instalacion:
@@ -169,7 +163,7 @@ components:
 
     InstalacionAdminResponse:
       type: object
-      description: Respuesta de instalación para roles ADMIN_INSTALACION y SUPERADMIN (incluye codigo_acceso).
+      description: "Respuesta de instalación para los roles SUPERADMIN y ADMIN_INSTALACION asignado (incluye codigo_acceso según Decisión 5)."
       required: [id_instalacion, nombre, direccion, localidad, tipo_acceso, activa, creado_en, actualizado_en]
       properties:
         id_instalacion:
@@ -229,6 +223,7 @@ components:
         id_instalacion:
           type: integer
           format: int64
+          readOnly: true
           example: 5
         nombre:
           type: string
@@ -289,13 +284,16 @@ components:
           example: "2026-11-10"
         hora_inicio:
           type: string
+          format: time
           example: "10:00:00"
         hora_fin:
           type: string
+          format: time
           example: "11:30:00"
         disponible:
           type: boolean
-          description: Campo calculado en lecturas para conocer la disponibilidad.
+          readOnly: true
+          description: "Campo calculado en lecturas para conocer la disponibilidad de la franja."
           example: true
 
     Reserva:
@@ -538,12 +536,12 @@ paths:
   /instalaciones:
     get:
       summary: Listar instalaciones según el rol del usuario
-      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Visibilidad según Decisión 4: el rol CLIENTE recibe únicamente las instalaciones públicas activas (esquema InstalacionResponse, sin codigo_acceso) en esta versión; el rol ADMIN_INSTALACION recibe únicamente las instalaciones activas que tiene asignadas (esquema InstalacionAdminResponse, con codigo_acceso); el rol SUPERADMIN recibe todas las instalaciones activas del sistema (esquema InstalacionAdminResponse, con codigo_acceso)."
+      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Visibilidad según Decisión 4: SUPERADMIN recibe todas las instalaciones activas (esquema InstalacionAdminResponse, con codigo_acceso); ADMIN_INSTALACION recibe únicamente las instalaciones activas asignadas en usuario_instalacion, sean públicas o privadas (esquema InstalacionAdminResponse, con codigo_acceso); CLIENTE recibe únicamente las instalaciones públicas activas en esta versión (esquema InstalacionResponse, sin codigo_acceso; en el Sprint 2 recibirá también las privadas desbloqueadas)."
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Lista de instalaciones filtrada según el rol (InstalacionResponse para CLIENTE; InstalacionAdminResponse para ADMIN_INSTALACION y SUPERADMIN)
+          description: "Lista de instalaciones filtrada según el rol (InstalacionResponse para CLIENTE; InstalacionAdminResponse para ADMIN_INSTALACION y SUPERADMIN)"
           content:
             application/json:
               schema:
@@ -557,7 +555,7 @@ paths:
 
     post:
       summary: Crear una nueva instalación
-      description: "Roles autorizados: SUPERADMIN. Devuelve InstalacionAdminResponse (incluye codigo_acceso)."
+      description: "Roles autorizados: SUPERADMIN. Si tipo_acceso es PRIVADA, el servidor genera automáticamente su codigo_acceso. Devuelve InstalacionAdminResponse."
       security:
         - bearerAuth: []
       requestBody:
@@ -598,12 +596,12 @@ paths:
           format: int64
     get:
       summary: Obtener detalle de una instalación
-      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Devuelve InstalacionResponse (sin codigo_acceso) si el usuario tiene rol CLIENTE, o InstalacionAdminResponse (con codigo_acceso) si tiene rol ADMIN_INSTALACION o SUPERADMIN."
+      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Devuelve InstalacionResponse (sin codigo_acceso) si el usuario es CLIENTE, o InstalacionAdminResponse (con codigo_acceso) si es ADMIN_INSTALACION asignado o SUPERADMIN. En Sprint 1, un CLIENTE solo puede consultar instalaciones públicas activas (devuelve 403 si intenta acceder a una privada)."
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Detalle de la instalación (InstalacionResponse para CLIENTE; InstalacionAdminResponse para ADMIN_INSTALACION y SUPERADMIN)
+          description: "Detalle de la instalación (InstalacionResponse para CLIENTE; InstalacionAdminResponse para ADMIN_INSTALACION y SUPERADMIN)"
           content:
             application/json:
               schema:
@@ -627,7 +625,7 @@ paths:
 
     put:
       summary: Actualizar una instalación
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Devuelve InstalacionAdminResponse (incluye codigo_acceso)."
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Si el rol es ADMIN_INSTALACION, el servidor verifica que tenga asignada la instalación en usuario_instalacion (control de propiedad); en caso contrario devuelve 403. Devuelve InstalacionAdminResponse."
       security:
         - bearerAuth: []
       requestBody:
@@ -652,7 +650,7 @@ paths:
         '401':
           description: No autenticado
         '403':
-          description: Sin permisos para modificar la instalación
+          description: Sin permisos para modificar esta instalación
           content:
             application/json:
               schema:
@@ -697,7 +695,7 @@ paths:
           format: int64
     post:
       summary: Validar código de acceso para instalación privada (Sprint 2)
-      description: "Roles autorizados: CLIENTE. Comportamiento previsto, se implementa en el Sprint 2: al validar el código de acceso correcto de una instalación privada, se desbloquea la instalación completa para el usuario (permitiendo consultar sus detalles, pistas, franjas y realizar reservas)."
+      description: "Roles autorizados: CLIENTE. Comportamiento previsto, se implementa en el Sprint 2: al validar el código de acceso correcto de una finca o instalación privada, se desbloquea la instalación completa con todas sus pistas para el usuario."
       security:
         - bearerAuth: []
       requestBody:
@@ -738,7 +736,7 @@ paths:
           format: int64
     get:
       summary: Obtener todas las pistas activas de una instalación
-      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN."
+      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. En Sprint 1, un CLIENTE solo puede consultar pistas de instalaciones públicas activas (devuelve 403 si la instalación es privada)."
       security:
         - bearerAuth: []
       responses:
@@ -752,6 +750,12 @@ paths:
                   $ref: '#/components/schemas/Pista'
         '401':
           description: No autenticado
+        '403':
+          description: Sin permisos para consultar las pistas de esta instalación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Instalación no encontrada
           content:
@@ -761,7 +765,7 @@ paths:
 
     post:
       summary: Añadir una pista a una instalación
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN."
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Si el rol es ADMIN_INSTALACION, el servidor verifica que tenga asignada la instalación en usuario_instalacion (control de propiedad); en caso contrario devuelve 403."
       security:
         - bearerAuth: []
       requestBody:
@@ -786,7 +790,7 @@ paths:
         '401':
           description: No autenticado
         '403':
-          description: Sin permisos de administración
+          description: Sin permisos de administración sobre esta instalación
           content:
             application/json:
               schema:
@@ -864,7 +868,7 @@ paths:
           format: int64
     put:
       summary: Actualizar una pista
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN."
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Si el rol es ADMIN_INSTALACION, el servidor verifica que la instalación de la pista esté asignada al usuario en usuario_instalacion (control de propiedad); en caso contrario devuelve 403."
       security:
         - bearerAuth: []
       requestBody:
@@ -889,7 +893,7 @@ paths:
         '401':
           description: No autenticado
         '403':
-          description: Sin permisos suficientes
+          description: Sin permisos suficientes sobre esta pista
           content:
             application/json:
               schema:
@@ -903,7 +907,7 @@ paths:
 
     delete:
       summary: Desactivar una pista
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Desactiva lógicamente la pista (activa = false) para que deje de aparecer en los listados. Comportamiento previsto, se implementa en el Sprint 2: al desactivar la pista, las reservas futuras asociadas se cancelarán automáticamente y el usuario recibirá un aviso en la app."
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Si el rol es ADMIN_INSTALACION, el servidor verifica que la instalación de la pista esté asignada al usuario en usuario_instalacion (control de propiedad); en caso contrario devuelve 403. Desactiva lógicamente la pista (activa = false) para que deje de aparecer en los listados. Comportamiento previsto, se implementa en el Sprint 2: al desactivar la pista, las reservas futuras asociadas se cancelarán automáticamente y el usuario recibirá un aviso en la app."
       security:
         - bearerAuth: []
       responses:
@@ -912,7 +916,7 @@ paths:
         '401':
           description: No autenticado
         '403':
-          description: Sin permisos suficientes
+          description: Sin permisos suficientes sobre esta pista
           content:
             application/json:
               schema:
@@ -962,6 +966,12 @@ paths:
                 $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
+        '403':
+          description: Sin permisos para consultar las franjas de esta pista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Pista no encontrada
           content:
@@ -972,7 +982,7 @@ paths:
   /franjas:
     post:
       summary: Crear una franja horaria para una pista
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN."
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Si el rol es ADMIN_INSTALACION, verifica control de propiedad sobre la instalación de la pista."
       security:
         - bearerAuth: []
       requestBody:
@@ -998,6 +1008,12 @@ paths:
           description: No autenticado
         '403':
           description: Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
+        '404':
+          description: Pista no encontrada
           content:
             application/json:
               schema:
@@ -1050,6 +1066,12 @@ paths:
                 $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
+        '403':
+          description: Sin permisos para reservar en esta instalación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: La franja horaria especificada no existe
           content:
