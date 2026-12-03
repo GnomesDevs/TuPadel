@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: TuPadel API
-  version: 1.0.0
-  description: Contrato de API REST para el MVP de TuPadel v1.0.0, basado en el esquema SQL de Rubén.
+  version: 1.1.0
+  description: Contrato de API REST para TuPadel v1.1.0, alineado con el esquema SQL y la migración V4.
 
 servers:
   - url: http://localhost:8080
@@ -17,7 +17,7 @@ components:
 
   schemas:
     # ------------------
-    # Esquemas de Entidades (schema.sql)
+    # Esquemas de Entidades
     # ------------------
     Usuario:
       type: object
@@ -30,15 +30,15 @@ components:
           example: 1
         nombre:
           type: string
-          maxLength: 20
+          maxLength: 60
           example: "Juan"
         apellido1:
           type: string
-          maxLength: 20
+          maxLength: 60
           example: "Pérez"
         apellido2:
           type: string
-          maxLength: 20
+          maxLength: 60
           nullable: true
           example: "García"
         correo:
@@ -70,7 +70,8 @@ components:
 
     Instalacion:
       type: object
-      required: [id_instalacion, nombre, direccion, localidad, tipo_acceso, activa, creado_en, actualizado_en]
+      description: Esquema de entrada para crear o actualizar una instalación.
+      required: [nombre, direccion, localidad, tipo_acceso, activa]
       properties:
         id_instalacion:
           type: integer
@@ -121,6 +122,101 @@ components:
           readOnly: true
           example: "2026-10-01T08:00:00Z"
 
+    InstalacionResponse:
+      type: object
+      description: Respuesta de instalación para rol CLIENTE (omite codigo_acceso).
+      required: [id_instalacion, nombre, direccion, localidad, tipo_acceso, activa, creado_en, actualizado_en]
+      properties:
+        id_instalacion:
+          type: integer
+          format: int64
+          example: 5
+        nombre:
+          type: string
+          maxLength: 150
+          example: "Club de Pádel Central"
+        descripcion:
+          type: string
+          nullable: true
+          example: "Instalación deportiva con 4 pistas de cristal."
+        direccion:
+          type: string
+          maxLength: 255
+          example: "Calle Mayor 12"
+        localidad:
+          type: string
+          maxLength: 100
+          example: "Castellón"
+        tipo_acceso:
+          type: string
+          enum: [PUBLICA, PRIVADA]
+          example: "PUBLICA"
+        duracion_sesion_minutos:
+          type: integer
+          nullable: true
+          example: 90
+        activa:
+          type: boolean
+          example: true
+        creado_en:
+          type: string
+          format: date-time
+          example: "2026-10-01T08:00:00Z"
+        actualizado_en:
+          type: string
+          format: date-time
+          example: "2026-10-01T08:00:00Z"
+
+    InstalacionAdminResponse:
+      type: object
+      description: Respuesta de instalación para roles ADMIN_INSTALACION y SUPERADMIN (incluye codigo_acceso).
+      required: [id_instalacion, nombre, direccion, localidad, tipo_acceso, activa, creado_en, actualizado_en]
+      properties:
+        id_instalacion:
+          type: integer
+          format: int64
+          example: 5
+        nombre:
+          type: string
+          maxLength: 150
+          example: "Club de Pádel Central"
+        descripcion:
+          type: string
+          nullable: true
+          example: "Instalación deportiva con 4 pistas de cristal."
+        direccion:
+          type: string
+          maxLength: 255
+          example: "Calle Mayor 12"
+        localidad:
+          type: string
+          maxLength: 100
+          example: "Castellón"
+        tipo_acceso:
+          type: string
+          enum: [PUBLICA, PRIVADA]
+          example: "PRIVADA"
+        codigo_acceso:
+          type: string
+          maxLength: 255
+          nullable: true
+          example: "FINCA2026"
+        duracion_sesion_minutos:
+          type: integer
+          nullable: true
+          example: 90
+        activa:
+          type: boolean
+          example: true
+        creado_en:
+          type: string
+          format: date-time
+          example: "2026-10-01T08:00:00Z"
+        actualizado_en:
+          type: string
+          format: date-time
+          example: "2026-10-01T08:00:00Z"
+
     Pista:
       type: object
       required: [id_pista, id_instalacion, nombre, tipo, activa, creado_en]
@@ -158,7 +254,7 @@ components:
         id_usuario:
           type: integer
           format: int64
-          example: 1
+          example: 2
         id_instalacion:
           type: integer
           format: int64
@@ -166,7 +262,8 @@ components:
         asignado_por:
           type: integer
           format: int64
-          example: 2
+          readOnly: true
+          example: 1
         asignado_en:
           type: string
           format: date-time
@@ -244,15 +341,15 @@ components:
       properties:
         nombre:
           type: string
-          maxLength: 20
+          maxLength: 60
           example: "Juan"
         apellido1:
           type: string
-          maxLength: 20
+          maxLength: 60
           example: "Pérez"
         apellido2:
           type: string
-          maxLength: 20
+          maxLength: 60
           nullable: true
           example: "García"
         correo:
@@ -292,6 +389,7 @@ components:
           example: 1
         nombre:
           type: string
+          maxLength: 60
           example: "Juan"
         rol:
           type: string
@@ -307,6 +405,15 @@ components:
           example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
         usuario:
           $ref: '#/components/schemas/UsuarioResumen'
+
+    AsignarUsuarioInstalacionRequest:
+      type: object
+      required: [id_usuario]
+      properties:
+        id_usuario:
+          type: integer
+          format: int64
+          example: 2
 
     CrearReservaRequest:
       type: object
@@ -334,7 +441,7 @@ components:
           example: true
         mensaje:
           type: string
-          example: "Código de acceso verificado correctamente"
+          example: "Código de acceso verificado correctamente. Instalación desbloqueada."
 
     ErrorDetalle:
       type: object
@@ -342,10 +449,10 @@ components:
       properties:
         codigo:
           type: integer
-          example: 409
+          example: 400
         mensaje:
           type: string
-          example: "La franja horaria seleccionada ya se encuentra reservada."
+          example: "Descripción detallada del error ocurrido."
 
 paths:
   # ------------------
@@ -392,6 +499,10 @@ paths:
       responses:
         '201':
           description: Usuario registrado exitosamente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
         '400':
           description: Formato de datos no válido
           content:
@@ -405,30 +516,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorDetalle'
 
+  /auth/me:
+    get:
+      summary: Obtener usuario autenticado de la sesión actual
+      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Devuelve el esquema UsuarioResumen asociado al token JWT enviado. Sirve para recuperar la sesión al recargar la web."
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Datos resumidos del usuario de la sesión
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResumen'
+        '401':
+          description: Token no enviado, inválido o caducado
+
   # ------------------
   # Instalaciones y Fincas Privadas
   # ------------------
   /instalaciones:
     get:
-      summary: Obtener todas las instalaciones
-      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN."
+      summary: Listar instalaciones según el rol del usuario
+      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Visibilidad según Decisión 4: el rol CLIENTE recibe únicamente las instalaciones públicas activas (esquema InstalacionResponse, sin codigo_acceso) en esta versión; el rol ADMIN_INSTALACION recibe únicamente las instalaciones activas que tiene asignadas (esquema InstalacionAdminResponse, con codigo_acceso); el rol SUPERADMIN recibe todas las instalaciones activas del sistema (esquema InstalacionAdminResponse, con codigo_acceso)."
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Lista de instalaciones obtenida
+          description: Lista de instalaciones filtrada según el rol (InstalacionResponse para CLIENTE; InstalacionAdminResponse para ADMIN_INSTALACION y SUPERADMIN)
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Instalacion'
+                  oneOf:
+                    - $ref: '#/components/schemas/InstalacionResponse'
+                    - $ref: '#/components/schemas/InstalacionAdminResponse'
         '401':
           description: Token no enviado o caducado
 
     post:
       summary: Crear una nueva instalación
-      description: "Roles autorizados: SUPERADMIN."
+      description: "Roles autorizados: SUPERADMIN. Devuelve InstalacionAdminResponse (incluye codigo_acceso)."
       security:
         - bearerAuth: []
       requestBody:
@@ -439,13 +568,25 @@ paths:
               $ref: '#/components/schemas/Instalacion'
       responses:
         '201':
-          description: Instalación creada
+          description: Instalación creada (InstalacionAdminResponse)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstalacionAdminResponse'
         '400':
           description: Datos de instalación no válidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '403':
           description: No posee rol SUPERADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   /instalaciones/{id}:
     parameters:
@@ -457,24 +598,36 @@ paths:
           format: int64
     get:
       summary: Obtener detalle de una instalación
-      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN."
+      description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN. Devuelve InstalacionResponse (sin codigo_acceso) si el usuario tiene rol CLIENTE, o InstalacionAdminResponse (con codigo_acceso) si tiene rol ADMIN_INSTALACION o SUPERADMIN."
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Detalle de la instalación
+          description: Detalle de la instalación (InstalacionResponse para CLIENTE; InstalacionAdminResponse para ADMIN_INSTALACION y SUPERADMIN)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Instalacion'
+                oneOf:
+                  - $ref: '#/components/schemas/InstalacionResponse'
+                  - $ref: '#/components/schemas/InstalacionAdminResponse'
         '401':
           description: No autenticado
+        '403':
+          description: Sin permisos para consultar esta instalación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Instalación no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
     put:
       summary: Actualizar una instalación
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN."
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Devuelve InstalacionAdminResponse (incluye codigo_acceso)."
       security:
         - bearerAuth: []
       requestBody:
@@ -485,30 +638,54 @@ paths:
               $ref: '#/components/schemas/Instalacion'
       responses:
         '200':
-          description: Instalación actualizada correctamente
+          description: Instalación actualizada correctamente (InstalacionAdminResponse)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstalacionAdminResponse'
         '400':
           description: Datos de entrada no válidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '403':
           description: Sin permisos para modificar la instalación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Instalación no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
     delete:
-      summary: Eliminar una instalación
-      description: "Roles autorizados: SUPERADMIN."
+      summary: Desactivar una instalación
+      description: "Roles autorizados: SUPERADMIN. Desactiva lógicamente la instalación (activa = false) para que deje de aparecer en los listados. Comportamiento previsto, se implementa en el Sprint 2: al desactivar la instalación, las reservas futuras asociadas a sus pistas se cancelarán automáticamente y el usuario recibirá un aviso en la app."
       security:
         - bearerAuth: []
       responses:
         '204':
-          description: Instalación eliminada
+          description: Instalación desactivada correctamente
         '401':
           description: No autenticado
         '403':
           description: Requiere permisos de SUPERADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Instalación no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   /instalaciones/{id}/validar-codigo:
     parameters:
@@ -519,8 +696,8 @@ paths:
           type: integer
           format: int64
     post:
-      summary: Validar código de acceso para recinto o finca privada
-      description: "Roles autorizados: CLIENTE. Permite validar la clave de una instalación privada para poder visualizar o reservar sus pistas."
+      summary: Validar código de acceso para instalación privada (Sprint 2)
+      description: "Roles autorizados: CLIENTE. Comportamiento previsto, se implementa en el Sprint 2: al validar el código de acceso correcto de una instalación privada, se desbloquea la instalación completa para el usuario (permitiendo consultar sus detalles, pistas, franjas y realizar reservas)."
       security:
         - bearerAuth: []
       requestBody:
@@ -531,7 +708,7 @@ paths:
               $ref: '#/components/schemas/ValidarCodigoRequest'
       responses:
         '200':
-          description: Verificación del código completada
+          description: Código verificado; instalación privada desbloqueada
           content:
             application/json:
               schema:
@@ -546,6 +723,10 @@ paths:
           description: No autenticado
         '404':
           description: Instalación no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   /instalaciones/{id}/pistas:
     parameters:
@@ -556,13 +737,13 @@ paths:
           type: integer
           format: int64
     get:
-      summary: Obtener todas las pistas de una instalación
+      summary: Obtener todas las pistas activas de una instalación
       description: "Roles autorizados: CLIENTE, ADMIN_INSTALACION, SUPERADMIN."
       security:
         - bearerAuth: []
       responses:
         '200':
-          description: Lista de pistas de la instalación
+          description: Lista de pistas activas de la instalación
           content:
             application/json:
               schema:
@@ -573,6 +754,10 @@ paths:
           description: No autenticado
         '404':
           description: Instalación no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
     post:
       summary: Añadir una pista a una instalación
@@ -588,14 +773,30 @@ paths:
       responses:
         '201':
           description: Pista creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pista'
         '400':
           description: Datos de pista no válidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '403':
           description: Sin permisos de administración
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Instalación no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   /instalaciones/{id}/usuarios:
     parameters:
@@ -607,7 +808,7 @@ paths:
           format: int64
     post:
       summary: Asignar un usuario gestor a una instalación
-      description: "Roles autorizados: SUPERADMIN."
+      description: "Roles autorizados: SUPERADMIN. El cuerpo únicamente recibe id_usuario; el servidor obtiene asignado_por automáticamente desde el token JWT del administrador autenticado."
       security:
         - bearerAuth: []
       requestBody:
@@ -615,18 +816,40 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UsuarioInstalacion'
+              $ref: '#/components/schemas/AsignarUsuarioInstalacionRequest'
       responses:
         '201':
           description: Asignación registrada con éxito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioInstalacion'
         '400':
-          description: Petición inválida
+          description: Petición inválida o id_usuario faltante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '403':
           description: Requiere rol SUPERADMIN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
-          description: Instalación o Usuario no encontrado
+          description: Instalación o usuario no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
+        '409':
+          description: El usuario ya está asignado a esta instalación
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   # ------------------
   # Pistas y Franjas Horarias
@@ -653,29 +876,53 @@ paths:
       responses:
         '200':
           description: Pista actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pista'
         '400':
           description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '403':
           description: Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Pista no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
     delete:
-      summary: Eliminar una pista
-      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN."
+      summary: Desactivar una pista
+      description: "Roles autorizados: ADMIN_INSTALACION, SUPERADMIN. Desactiva lógicamente la pista (activa = false) para que deje de aparecer en los listados. Comportamiento previsto, se implementa en el Sprint 2: al desactivar la pista, las reservas futuras asociadas se cancelarán automáticamente y el usuario recibirá un aviso en la app."
       security:
         - bearerAuth: []
       responses:
         '204':
-          description: Pista eliminada
+          description: Pista desactivada correctamente
         '401':
           description: No autenticado
         '403':
           description: Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Pista no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   /pistas/{id}/franjas:
     parameters:
@@ -709,10 +956,18 @@ paths:
                   $ref: '#/components/schemas/FranjaHoraria'
         '400':
           description: Parámetro de fecha con formato erróneo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '404':
           description: Pista no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   /franjas:
     post:
@@ -729,12 +984,24 @@ paths:
       responses:
         '201':
           description: Franja horaria creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FranjaHoraria'
         '400':
           description: Datos inválidos o incoherencia en las horas (hora_fin <= hora_inicio)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '403':
           description: Sin permisos suficientes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
   # ------------------
   # Reservas
@@ -777,10 +1044,18 @@ paths:
                 $ref: '#/components/schemas/Reserva'
         '400':
           description: Datos de la petición o id_franja no válidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '401':
           description: No autenticado
         '404':
           description: La franja horaria especificada no existe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '409':
           description: Conflict - La franja ya está reservada por otro usuario
           content:
@@ -812,8 +1087,16 @@ paths:
           description: No autenticado
         '403':
           description: La reserva pertenece a otro usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Reserva no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
 
     delete:
       summary: Cancelar una reserva
@@ -831,5 +1114,13 @@ paths:
           description: No autenticado
         '403':
           description: No posee autorización para cancelar la reserva
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
         '404':
           description: Reserva no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorDetalle'
