@@ -22,6 +22,7 @@ class LoginViewModel : ViewModel() {
         private set
 
     fun onLoginClick() {
+        if (uiState is LoginUiState.Loading) return
         if (email.isBlank() || password.isBlank()) {
             uiState = LoginUiState.Error("El correo y la contraseña son obligatorios")
             return
